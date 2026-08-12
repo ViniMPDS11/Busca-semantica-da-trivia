@@ -12,7 +12,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isTriviaUser() && request.auth.token.role == 'admin';
+      return isTriviaUser()
+        && (request.auth.token.role == 'admin'
+          || request.auth.token.email == 'vinicius.matheus@triviatrens.com.br');
     }
 
     match /contents/{contentId} {

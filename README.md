@@ -4,7 +4,7 @@ Aplicação web estática (HTML/CSS/JS puro) integrada ao Firebase Auth, Firesto
 
 ## Perfis de acesso
 
-- **Admin**: usuário autenticado do domínio `@triviatrens.com.br` com Firebase Custom Claim `role: "admin"`.
+- **Admin**: usuário autenticado do domínio `@triviatrens.com.br` com Firebase Custom Claim `role: "admin"`, ou o e-mail administrador inicial `vinicius.matheus@triviatrens.com.br`.
   - Pode carregar PDFs/PPTX.
   - Pode organizar conteúdos em pastas/caminhos.
   - Pode criar/alterar conteúdo publicado no Firestore e Storage.
@@ -13,11 +13,11 @@ Aplicação web estática (HTML/CSS/JS puro) integrada ao Firebase Auth, Firesto
   - Pode abrir arquivos publicados.
   - Pode buscar semanticamente nos textos extraídos de PDFs/PPTX publicados.
 
-> O admin inicial deve ser `vinicius.matheus@triviatrens.com.br`, mas isso precisa ser aplicado de forma segura via Firebase Admin SDK, fora do cliente web.
+> O admin inicial `vinicius.matheus@triviatrens.com.br` é reconhecido pelo cliente e pelas regras Firebase. Ainda assim, o caminho recomendado para escalar admins é aplicar a custom claim `role: "admin"` via Firebase Admin SDK, fora do cliente web.
 
 ## Login permitido
 
-O app mantém somente login com e-mail e senha do Firebase Authentication. O cliente bloqueia e-mails fora do domínio `@triviatrens.com.br`; as regras do Firebase também exigem esse domínio para leitura.
+O app mantém o login com Google e também permite e-mail/senha do Firebase Authentication. O cliente bloqueia e-mails fora do domínio `@triviatrens.com.br`; as regras do Firebase também exigem esse domínio para leitura.
 
 ## Conteúdos PDF/PPTX
 
@@ -31,7 +31,7 @@ O arquivo original é salvo no Firebase Storage em `published/{caminho}/...`, pr
 
 ## Autorização administrativa com Firebase Custom Claims
 
-O cliente web lê o ID token com `user.getIdTokenResult(true)` e só renderiza telas administrativas quando a custom claim contém `role: "admin"`. As regras do Firestore e Storage repetem a validação com `request.auth.token.role == "admin"`, então a segurança não depende da interface.
+O cliente web lê o ID token com `user.getIdTokenResult(true)` e só renderiza telas administrativas quando a custom claim contém `role: "admin"` ou quando o e-mail autenticado é `vinicius.matheus@triviatrens.com.br`. As regras do Firestore e Storage repetem a validação com `request.auth.token.role == "admin"` ou com esse e-mail administrador, então a segurança não depende da interface.
 
 ### Aplicar a claim de admin fora do cliente web
 
@@ -59,7 +59,7 @@ Depois disso, o usuário deve sair e entrar novamente para receber um ID token a
 
 ## Publicar regras de segurança
 
-As regras em `firestore.rules` e `storage.rules` permitem leitura apenas para usuários autenticados do domínio Trivia e exigem `request.auth.token.role == "admin"` para uploads, criação de caminhos/pastas e alterações de conteúdo.
+As regras em `firestore.rules` e `storage.rules` permitem leitura apenas para usuários autenticados do domínio Trivia e exigem `request.auth.token.role == "admin"` ou `request.auth.token.email == "vinicius.matheus@triviatrens.com.br"` para uploads, criação de caminhos/pastas e alterações de conteúdo.
 
 ```bash
 firebase deploy --only firestore:rules,storage
