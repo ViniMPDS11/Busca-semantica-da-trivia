@@ -17,7 +17,7 @@ Aplicação web estática (HTML/CSS/JS puro) integrada ao Firebase Auth, Firesto
 
 ## Login permitido
 
-O app mantém o login com Google e também permite e-mail/senha do Firebase Authentication. O cliente bloqueia e-mails fora do domínio `@triviatrens.com.br`; as regras do Firebase também exigem esse domínio para leitura.
+O app mantém somente o login com Google via Firebase Authentication. O cliente bloqueia contas Google fora do domínio `@triviatrens.com.br`; as regras do Firebase também exigem esse domínio para leitura.
 
 ## Conteúdos PDF/PPTX
 
