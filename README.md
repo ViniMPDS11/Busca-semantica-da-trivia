@@ -59,3 +59,39 @@ No arquivo `webapp/main.js`, preencha:
   - mantém melhor performance em coleções grandes;
   - reduz inconsistências quando novos registros entram entre requisições;
   - combina bem com Firestore (`startAfter` + `orderBy`).
+
+## Autorização administrativa com Firebase Custom Claims
+
+O cliente web só libera telas e ações administrativas quando o ID token do Firebase Auth contém a custom claim `role: "admin"`. O domínio `@triviatrens.com.br` continua sendo obrigatório para qualquer leitura autenticada dos conteúdos publicados.
+
+### Aplicar a claim de admin fora do cliente web
+
+Nunca defina custom claims no navegador. Use o Firebase Admin SDK em um ambiente administrativo seguro (máquina local autorizada, CI protegido ou Cloud Shell) com uma service account do projeto.
+
+1. Instale a dependência administrativa fora do bundle do cliente:
+
+   ```bash
+   npm install --save-dev firebase-admin
+   ```
+
+2. Exporte o JSON da service account em uma variável de ambiente protegida:
+
+   ```bash
+   export FIREBASE_SERVICE_ACCOUNT_JSON='{"type":"service_account",...}'
+   ```
+
+3. Aplique a claim ao usuário administrador padrão:
+
+   ```bash
+   node scripts/set-admin-claim.mjs --email=vinicius.matheus@triviatrens.com.br
+   ```
+
+O script valida o domínio corporativo, busca o usuário por e-mail com o Admin SDK e aplica `role: "admin"` ao UID encontrado. Depois disso, o usuário deve sair e entrar novamente para receber um ID token atualizado.
+
+### Publicar regras de segurança
+
+As regras em `firestore.rules` e `storage.rules` permitem leitura apenas para usuários autenticados do domínio Trivia e exigem `request.auth.token.role == "admin"` para uploads, criação de caminhos/pastas e alterações de conteúdo.
+
+```bash
+firebase deploy --only firestore:rules,storage
+```

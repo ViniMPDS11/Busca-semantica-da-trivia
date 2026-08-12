@@ -1,4 +1,4 @@
-export function renderTopbar({ userName }) {
+export function renderTopbar({ userName, role = 'user', isAdmin = false }) {
   return `
     <header class="topbar">
       <div class="brand">
@@ -21,6 +21,10 @@ export function renderTopbar({ userName }) {
         <div class="profile-card-line">
           <span class="profile-label">Usuário</span>
           <span class="user-name">${userName}</span>
+        </div>
+        <div class="profile-card-line">
+          <span class="profile-label">Perfil</span>
+          <span class="profile-line">${isAdmin ? 'Administrador' : 'Leitor'} (${role})</span>
         </div>
         <div class="profile-card-line">
           <span class="profile-label">Sincronização</span>

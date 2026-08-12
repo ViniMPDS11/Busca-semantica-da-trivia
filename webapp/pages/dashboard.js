@@ -59,7 +59,7 @@ function persistState({ series, dateFrom, dateTo, page, order }) {
   window.history.replaceState({}, '', next);
 }
 
-export function dashboardPage() {
+export function dashboardPage({ isAdmin = false } = {}) {
   return `
   <section class="dashboard-page">
     <div class="dashboard-header">
@@ -67,11 +67,12 @@ export function dashboardPage() {
         <p class="dashboard-kicker">Painel operacional</p>
         <h1 class="dashboard-title">Falhas Registradas</h1>
       </div>
+      ${isAdmin ? `
       <button id="new-failure-btn" class="add-failure-btn noselect" aria-label="Registrar falha" title="Registrar falha">
         <svg viewBox="0 0 24 24" height="24" width="24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <path d="M12 5a1 1 0 0 1 1 1v5h5a1 1 0 1 1 0 2h-5v5a1 1 0 1 1-2 0v-5H6a1 1 0 1 1 0-2h5V6a1 1 0 0 1 1-1z"></path>
         </svg>
-      </button>
+      </button>` : ''}
     </div>
     <div class="search-row">
       <div class="InputContainer" role="search">
@@ -120,7 +121,7 @@ export function dashboardPage() {
   </section>`;
 }
 
-export async function wireDashboard({ navigate, user }) {
+export async function wireDashboard({ navigate, user, role = 'user', isAdmin = false }) {
   const listEl = document.getElementById('failure-list');
   const paginationEl = document.getElementById('pagination');
   const prevPageBtn = document.getElementById('prev-page-btn');
@@ -324,14 +325,17 @@ export async function wireDashboard({ navigate, user }) {
     const id = e.target.dataset.openDetails;
     if (!id) return;
     try {
-      await openFailureDetailsModal(id, user, { onFailureDeleted: () => renderPage(1, true) });
+      await openFailureDetailsModal(id, user, { role, isAdmin, onFailureDeleted: () => renderPage(1, true) });
     } catch (error) {
       console.error(error);
       alert('Não foi possível carregar os detalhes dessa falha agora.');
     }
   });
 
-  document.getElementById('new-failure-btn').onclick = () => {
+  const newFailureBtn = document.getElementById('new-failure-btn');
+  if (!isAdmin || !newFailureBtn) return;
+
+  newFailureBtn.onclick = () => {
     document.body.insertAdjacentHTML('beforeend', failureForm({ authorName: user.displayName || user.email }));
     const form = document.getElementById('failure-form');
     form.trainId.addEventListener('input', () => { form.trainId.value = form.trainId.value.toUpperCase(); });
@@ -349,6 +353,7 @@ export async function wireDashboard({ navigate, user }) {
         description: form.description.value,
         solution: form.solution.value,
         user,
+        isAdmin,
       });
       document.getElementById('modal-backdrop').remove();
       await renderPage(1, true);

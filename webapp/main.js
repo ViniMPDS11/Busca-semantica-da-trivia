@@ -44,6 +44,10 @@ function startSyncClock() {
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) return showAuth();
+  const tokenResult = await user.getIdTokenResult();
+  const claims = tokenResult.claims || {};
+  const role = claims.role || 'user';
+  const isAdmin = role === 'admin';
   const email = (user.email || '').toLowerCase();
   if (!email.endsWith(CORPORATE_DOMAIN)) {
     alert('Use seu e-mail corporativo da Trivia Trens (@triviatrens.com.br).');
@@ -52,7 +56,7 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   showApp();
-  topbarHost.innerHTML = renderTopbar({ userName: user.displayName || user.email });
+  topbarHost.innerHTML = renderTopbar({ userName: user.displayName || user.email, role, isAdmin });
   const profileModal = document.getElementById('profile-modal');
   document.getElementById('settings-btn').onclick = () => profileModal.classList.remove('hidden');
   document.getElementById('close-settings-btn').onclick = () => profileModal.classList.add('hidden');
@@ -68,8 +72,9 @@ onAuthStateChanged(auth, async (user) => {
     mount: viewHost,
     basename: basePath,
     mode,
+    context: { user, role, isAdmin },
     routes: [
-      { path: '/dashboard', component: async () => dashboardPage(), onMounted: () => wireDashboard({ navigate: router.navigate, user }) },
+      { path: '/dashboard', component: async (_params, context) => dashboardPage(context), onMounted: (_params, context) => wireDashboard({ navigate: router.navigate, ...context }) },
       { path: '/failure/:id', component: ({ id }) => failureDetailsPage(id), onMounted: () => { document.getElementById('back-dashboard').onclick = () => router.navigate('/dashboard'); } },
     ],
   });

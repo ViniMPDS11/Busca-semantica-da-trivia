@@ -159,7 +159,12 @@ export async function getFailureById(id) {
   return item;
 }
 
-export async function createFailure({ trainId, type, description, solution, user }) {
+function assertAdmin({ isAdmin } = {}) {
+  if (!isAdmin) throw new Error('Ação restrita a administradores');
+}
+
+export async function createFailure({ trainId, type, description, solution, user, isAdmin = false }) {
+  assertAdmin({ isAdmin });
   const normalizedTrainId = trainId.toUpperCase();
   const payload = {
     trainId: normalizedTrainId,
@@ -182,26 +187,26 @@ export async function getFailureComments(failureId) {
   return snap.docs.map(mapCommentDoc);
 }
 
-export async function deleteFailure(failureId, user) {
+export async function deleteFailure(failureId, user, { isAdmin = false } = {}) {
+  assertAdmin({ isAdmin });
   const item = await getFailureById(failureId);
   if (!item) throw new Error('Falha não encontrada');
-  if (item.authorUid !== user.uid) throw new Error('Apenas o autor pode excluir esta falha');
-
   const commentsSnap = await getDocs(commentsCol(failureId));
   await Promise.all(commentsSnap.docs.map((commentDoc) => deleteDoc(commentDoc.ref)));
   await deleteDoc(doc(db, 'failures', failureId));
   cache.delete(failureId);
 }
 
-export async function deleteFailureComment(failureId, commentId, user) {
+export async function deleteFailureComment(failureId, commentId, user, { isAdmin = false } = {}) {
+  assertAdmin({ isAdmin });
   const commentRef = doc(db, 'failures', failureId, 'comments', commentId);
   const snap = await getDoc(commentRef);
   if (!snap.exists()) throw new Error('Comentário não encontrado');
-  if (snap.data().authorUid !== user.uid) throw new Error('Apenas o autor pode excluir este comentário');
   await deleteDoc(commentRef);
 }
 
-export async function addFailureComment(failureId, { text, user }) {
+export async function addFailureComment(failureId, { text, user, isAdmin = false }) {
+  assertAdmin({ isAdmin });
   const normalizedText = String(text || '').trim();
   if (!normalizedText) throw new Error('Comentário vazio');
   if (normalizedText.length > 600) throw new Error('Comentário muito longo');

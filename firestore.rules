@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isTriviaUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.matches('^.+@triviatrens\\.com\\.br$');
+    }
+
+    function isAdmin() {
+      return isTriviaUser() && request.auth.token.role == 'admin';
+    }
+
+    match /failures/{failureId} {
+      allow get, list: if isTriviaUser();
+      allow create, update, delete: if isAdmin();
+
+      match /comments/{commentId} {
+        allow get, list: if isTriviaUser();
+        allow create, update, delete: if isAdmin();
+      }
+    }
+
+    match /{document=**} {
+      allow read: if false;
+      allow write: if isAdmin();
+    }
+  }
+}

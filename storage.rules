@@ -1,0 +1,28 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isTriviaUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.matches('^.+@triviatrens\\.com\\.br$');
+    }
+
+    function isAdmin() {
+      return isTriviaUser() && request.auth.token.role == 'admin';
+    }
+
+    match /published/{allPaths=**} {
+      allow read: if isTriviaUser();
+      allow write: if isAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read: if isTriviaUser();
+      allow write: if isAdmin();
+    }
+  }
+}

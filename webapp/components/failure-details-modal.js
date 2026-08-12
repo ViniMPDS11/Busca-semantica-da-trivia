@@ -1,8 +1,8 @@
 import { addFailureComment, deleteFailure, deleteFailureComment, getFailureById, getFailureComments } from '../services/failures.js';
 import { escapeHtml, formatDate } from '../utils/helpers.js';
 
-function commentMarkup(comment, user) {
-  const canDelete = comment.authorUid && comment.authorUid === user.uid;
+function commentMarkup(comment, user, { isAdmin = false } = {}) {
+  const canDelete = isAdmin && comment.authorUid;
   return `
     <article class="failure-comment" data-comment-id="${escapeHtml(comment.id)}">
       <div class="failure-comment-avatar" aria-hidden="true">${escapeHtml((comment.authorName || '?').trim().charAt(0).toUpperCase() || '?')}</div>
@@ -19,15 +19,15 @@ function commentMarkup(comment, user) {
     </article>`;
 }
 
-function commentsMarkup(comments, user) {
+function commentsMarkup(comments, user, { isAdmin = false } = {}) {
   if (!comments.length) {
     return '<p class="failure-comments-empty">Ainda não há comentários. Seja o primeiro a registrar uma observação.</p>';
   }
-  return comments.map((comment) => commentMarkup(comment, user)).join('');
+  return comments.map((comment) => commentMarkup(comment, user, { isAdmin })).join('');
 }
 
-function buildDetailsMarkup(item, comments, user) {
-  const canDeleteFailure = item.authorUid && item.authorUid === user.uid;
+function buildDetailsMarkup(item, comments, user, { isAdmin = false } = {}) {
+  const canDeleteFailure = isAdmin && item.authorUid;
   return `
     <div class="failure-details-shell" role="dialog" aria-modal="true" aria-labelledby="failure-details-title">
       <div class="failure-details-head">
@@ -61,26 +61,26 @@ function buildDetailsMarkup(item, comments, user) {
           </div>
           <span id="failure-comments-count" class="failure-comments-count">${comments.length}</span>
         </div>
-        <div id="failure-comments-list" class="failure-comments-list">${commentsMarkup(comments, user)}</div>
-        <form id="failure-comment-form" class="failure-comment-form">
+        <div id="failure-comments-list" class="failure-comments-list">${commentsMarkup(comments, user, { isAdmin })}</div>
+        ${isAdmin ? `<form id="failure-comment-form" class="failure-comment-form">
           <label for="failure-comment-text">Adicionar comentário</label>
           <textarea id="failure-comment-text" name="comment" maxlength="600" rows="3" placeholder="Compartilhe uma atualização, dúvida ou complemento sobre esta falha..." required></textarea>
           <div class="failure-comment-actions">
             <span id="failure-comment-counter">0/600</span>
             <button id="save-comment-btn" type="submit">Comentar</button>
           </div>
-        </form>
+        </form>` : '<p class="failure-comments-empty">Comentários e alterações são restritos aos administradores.</p>'}
       </section>
     </div>`;
 }
 
-export async function openFailureDetailsModal(id, user, { onFailureDeleted } = {}) {
+export async function openFailureDetailsModal(id, user, { role = 'user', isAdmin = false, onFailureDeleted } = {}) {
   const [item, comments] = await Promise.all([getFailureById(id), getFailureComments(id)]);
   if (!item) throw new Error('Falha não encontrada');
   const backdrop = document.createElement('div');
   backdrop.className = 'failure-details-backdrop';
   backdrop.id = 'failure-details-backdrop';
-  backdrop.innerHTML = buildDetailsMarkup(item, comments, user);
+  backdrop.innerHTML = buildDetailsMarkup(item, comments, user, { role, isAdmin });
   document.body.appendChild(backdrop);
   document.body.style.overflow = 'hidden';
 
@@ -95,7 +95,7 @@ export async function openFailureDetailsModal(id, user, { onFailureDeleted } = {
 
   async function refreshComments() {
     const nextComments = await getFailureComments(id);
-    list.innerHTML = commentsMarkup(nextComments, user);
+    list.innerHTML = commentsMarkup(nextComments, user, { isAdmin });
     count.textContent = String(nextComments.length);
   }
 
@@ -107,7 +107,7 @@ export async function openFailureDetailsModal(id, user, { onFailureDeleted } = {
       deleteFailureBtn.disabled = true;
       deleteFailureBtn.textContent = 'Excluindo...';
       try {
-        await deleteFailure(id, user);
+        await deleteFailure(id, user, { isAdmin });
         close();
         if (typeof onFailureDeleted === 'function') await onFailureDeleted();
       } catch (error) {
@@ -124,6 +124,8 @@ export async function openFailureDetailsModal(id, user, { onFailureDeleted } = {
   document.addEventListener('keydown', onKeyDown);
 
   const form = document.getElementById('failure-comment-form');
+  if (!isAdmin || !form) return;
+
   const textarea = document.getElementById('failure-comment-text');
   const counter = document.getElementById('failure-comment-counter');
   const saveBtn = document.getElementById('save-comment-btn');
@@ -141,7 +143,7 @@ export async function openFailureDetailsModal(id, user, { onFailureDeleted } = {
     event.target.disabled = true;
     event.target.textContent = 'Excluindo...';
     try {
-      await deleteFailureComment(id, commentId, user);
+      await deleteFailureComment(id, commentId, user, { isAdmin });
       await refreshComments();
     } catch (error) {
       console.error(error);
@@ -158,7 +160,7 @@ export async function openFailureDetailsModal(id, user, { onFailureDeleted } = {
     saveBtn.disabled = true;
     saveBtn.textContent = 'Enviando...';
     try {
-      await addFailureComment(id, { text, user });
+      await addFailureComment(id, { text, user, isAdmin });
       await refreshComments();
       form.reset();
       counter.textContent = '0/600';
