@@ -17,12 +17,18 @@ service firebase.storage {
 
     match /published/{allPaths=**} {
       allow read: if isTriviaUser();
-      allow write: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.size < 50 * 1024 * 1024
+        && request.resource.contentType in [
+          'application/pdf',
+          'application/vnd.ms-powerpoint',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+        ];
+      allow delete: if isAdmin();
     }
 
     match /{allPaths=**} {
-      allow read: if isTriviaUser();
-      allow write: if isAdmin();
+      allow read, write: if false;
     }
   }
 }

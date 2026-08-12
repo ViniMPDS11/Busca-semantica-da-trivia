@@ -1,68 +1,37 @@
-# Aplicação Web Estática com Firebase Auth + Firestore
+# Biblioteca Semântica Trivia
 
-## O que foi implementado
-- Aplicação **web** (sem Node.js no runtime e sem React Native) usando HTML/CSS/JS puro.
-- Tela inicial de login.
-- Opção de registro limitada a `@triviatrens.com.br`.
-- Validação de lista permitida no Firestore (`allowed_emails`).
-- Controle de troca obrigatória de senha via Firestore (`users/{uid}.mustChangePassword`).
-- Tela provisória pós-login com mensagem de boas-vindas.
+Aplicação web estática (HTML/CSS/JS puro) integrada ao Firebase Auth, Firestore e Storage para publicar e consultar conteúdos técnicos em PDF/PPTX.
 
-## Estrutura
-- `index.html`: telas (login, registro, troca de senha, home).
-- `main.js`: regras de autenticação, registro, login e troca de senha.
-- `styles.css`: estilo básico.
-- `render.yaml`: exemplo de configuração para Render Static Site.
+## Perfis de acesso
 
-## Como funciona a lista separada de e-mails
-1. Crie a coleção `allowed_emails` no Firestore.
-2. Use o e-mail como ID do documento, por exemplo:
-   - `allowed_emails/maria.silva@triviatrens.com.br`
-   - Campo sugerido: `mustChangePassword: true`
-3. Só quem estiver nessa lista consegue registrar.
+- **Admin**: usuário autenticado do domínio `@triviatrens.com.br` com Firebase Custom Claim `role: "admin"`.
+  - Pode carregar PDFs/PPTX.
+  - Pode organizar conteúdos em pastas/caminhos.
+  - Pode criar/alterar conteúdo publicado no Firestore e Storage.
+- **User**: usuário autenticado do domínio `@triviatrens.com.br` sem claim administrativa.
+  - Pode visualizar caminhos/pastas.
+  - Pode abrir arquivos publicados.
+  - Pode buscar semanticamente nos textos extraídos de PDFs/PPTX publicados.
 
-## Senha padrão e segurança (sem backend)
-Como você não quer Node.js/backend, não existe ambiente confiável para lógica administrativa sensível.
+> O admin inicial deve ser `vinicius.matheus@triviatrens.com.br`, mas isso precisa ser aplicado de forma segura via Firebase Admin SDK, fora do cliente web.
 
-Sugestão segura neste cenário:
-- Pré-criar usuários no Firebase Authentication pelo console/importação.
-- Definir senha inicial `Comporte@123` no processo administrativo.
-- Gravar `users/{uid}.mustChangePassword = true` no Firestore.
-- O app obriga troca de senha após login e então grava `mustChangePassword = false`.
+## Login permitido
 
-> Observação: sem backend, regras críticas ficam mais limitadas do ponto de vista de segurança. Para produção, o ideal é adicionar um backend mínimo só para operações administrativas.
+O app mantém somente login com e-mail e senha do Firebase Authentication. O cliente bloqueia e-mails fora do domínio `@triviatrens.com.br`; as regras do Firebase também exigem esse domínio para leitura.
 
-## Deploy no Render (site estático)
-1. Suba este repositório no GitHub.
-2. No Render, crie **Static Site** apontando para o repo.
-3. Configure o publish directory para `webapp`.
-4. Ou use o `webapp/render.yaml` como referência.
+## Conteúdos PDF/PPTX
 
-## Configuração Firebase
-No arquivo `webapp/main.js`, preencha:
-- `apiKey`
-- `authDomain`
-- `projectId`
-- `appId`
+O administrador usa o botão de upload na biblioteca para informar:
 
-## Paginação e listagem de falhas
-- A listagem do dashboard usa paginação no servidor com parâmetros de:
-  - `page` (página atual)
-  - `size` (tamanho da página)
-  - `sortBy`/`sortDir` (ordenação)
-  - filtros (`series`, `dateFrom`, `dateTo`)
-- O estado é persistido na URL para preservar filtros e ordenação ao navegar entre páginas.
-- O painel exibe total de itens, seletor de tamanho de página e navegação completa (primeira, anterior, próxima e última).
+- título;
+- caminho/pasta, por exemplo `manutenção/portas/série-h`;
+- arquivo `.pdf`, `.ppt` ou `.pptx`.
 
-### Avaliação: cursor-based pagination
-- Para volume alto e registros com atualização frequente, pagination com cursor é preferível a offset:
-  - mantém melhor performance em coleções grandes;
-  - reduz inconsistências quando novos registros entram entre requisições;
-  - combina bem com Firestore (`startAfter` + `orderBy`).
+O arquivo original é salvo no Firebase Storage em `published/{caminho}/...`, preservando fotos, tabelas e formatação. O app também tenta extrair texto do PDF/PPTX no navegador para gravar índices no Firestore (`contents`) e permitir busca por contexto. Arquivos baseados só em imagem podem aparecer com pouca prévia textual, mas continuam disponíveis para abertura/download.
 
 ## Autorização administrativa com Firebase Custom Claims
 
-O cliente web só libera telas e ações administrativas quando o ID token do Firebase Auth contém a custom claim `role: "admin"`. O domínio `@triviatrens.com.br` continua sendo obrigatório para qualquer leitura autenticada dos conteúdos publicados.
+O cliente web lê o ID token com `user.getIdTokenResult(true)` e só renderiza telas administrativas quando a custom claim contém `role: "admin"`. As regras do Firestore e Storage repetem a validação com `request.auth.token.role == "admin"`, então a segurança não depende da interface.
 
 ### Aplicar a claim de admin fora do cliente web
 
@@ -80,18 +49,25 @@ Nunca defina custom claims no navegador. Use o Firebase Admin SDK em um ambiente
    export FIREBASE_SERVICE_ACCOUNT_JSON='{"type":"service_account",...}'
    ```
 
-3. Aplique a claim ao usuário administrador padrão:
+3. Aplique a claim ao administrador inicial:
 
    ```bash
    node scripts/set-admin-claim.mjs --email=vinicius.matheus@triviatrens.com.br
    ```
 
-O script valida o domínio corporativo, busca o usuário por e-mail com o Admin SDK e aplica `role: "admin"` ao UID encontrado. Depois disso, o usuário deve sair e entrar novamente para receber um ID token atualizado.
+Depois disso, o usuário deve sair e entrar novamente para receber um ID token atualizado.
 
-### Publicar regras de segurança
+## Publicar regras de segurança
 
 As regras em `firestore.rules` e `storage.rules` permitem leitura apenas para usuários autenticados do domínio Trivia e exigem `request.auth.token.role == "admin"` para uploads, criação de caminhos/pastas e alterações de conteúdo.
 
 ```bash
 firebase deploy --only firestore:rules,storage
 ```
+
+## Deploy no Render
+
+1. Suba este repositório no GitHub.
+2. No Render, crie um **Static Site** apontando para o repositório.
+3. Configure o publish directory para `webapp`.
+4. Ou use `webapp/render.yaml` como referência.

@@ -15,14 +15,18 @@ service cloud.firestore {
       return isTriviaUser() && request.auth.token.role == 'admin';
     }
 
-    match /failures/{failureId} {
+    match /contents/{contentId} {
+      allow get, list: if isTriviaUser() && resource.data.published == true;
+      allow create: if isAdmin()
+        && request.resource.data.published == true
+        && request.resource.data.storagePath is string
+        && request.resource.data.storagePath.matches('^published/.+');
+      allow update, delete: if isAdmin();
+    }
+
+    match /folders/{folderId} {
       allow get, list: if isTriviaUser();
       allow create, update, delete: if isAdmin();
-
-      match /comments/{commentId} {
-        allow get, list: if isTriviaUser();
-        allow create, update, delete: if isAdmin();
-      }
     }
 
     match /{document=**} {

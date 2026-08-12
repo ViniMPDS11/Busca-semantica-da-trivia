@@ -1,13 +1,14 @@
 import {
+  browserLocalPersistence,
   onAuthStateChanged,
-  signInWithPopup,
+  setPersistence,
+  signInWithEmailAndPassword,
   signOut,
 } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
-import { auth, provider } from './services/firebase.js';
+import { auth } from './services/firebase.js';
 import { renderTopbar } from './components/topbar.js';
 import { createRouter } from './router/router.js';
 import { dashboardPage, wireDashboard } from './pages/dashboard.js';
-import { failureDetailsPage } from './pages/failure-details.js';
 
 const CORPORATE_DOMAIN = '@triviatrens.com.br';
 const authScreen = document.getElementById('auth-screen');
@@ -28,7 +29,6 @@ function detectBasePath() {
   return parts.length ? `/${parts[0]}` : '';
 }
 
-
 function showAuth() { authScreen.classList.remove('hidden'); appShell.classList.add('hidden'); }
 function showApp() { authScreen.classList.add('hidden'); appShell.classList.remove('hidden'); }
 
@@ -42,18 +42,28 @@ function startSyncClock() {
   }, 1000);
 }
 
+function isTriviaEmail(email = '') {
+  return String(email || '').toLowerCase().endsWith(CORPORATE_DOMAIN);
+}
+
+function resolveAccessProfile(user, claims = {}) {
+  const role = claims.role === 'admin' ? 'admin' : 'user';
+  return { role, isAdmin: role === 'admin' };
+}
+
+setPersistence(auth, browserLocalPersistence);
+
 onAuthStateChanged(auth, async (user) => {
   if (!user) return showAuth();
-  const tokenResult = await user.getIdTokenResult();
-  const claims = tokenResult.claims || {};
-  const role = claims.role || 'user';
-  const isAdmin = role === 'admin';
   const email = (user.email || '').toLowerCase();
-  if (!email.endsWith(CORPORATE_DOMAIN)) {
+  if (!isTriviaEmail(email)) {
     alert('Use seu e-mail corporativo da Trivia Trens (@triviatrens.com.br).');
     await signOut(auth);
     return showAuth();
   }
+
+  const tokenResult = await user.getIdTokenResult(true);
+  const { role, isAdmin } = resolveAccessProfile(user, tokenResult.claims || {});
 
   showApp();
   topbarHost.innerHTML = renderTopbar({ userName: user.displayName || user.email, role, isAdmin });
@@ -74,20 +84,31 @@ onAuthStateChanged(auth, async (user) => {
     mode,
     context: { user, role, isAdmin },
     routes: [
-      { path: '/dashboard', component: async (_params, context) => dashboardPage(context), onMounted: (_params, context) => wireDashboard({ navigate: router.navigate, ...context }) },
-      { path: '/failure/:id', component: ({ id }) => failureDetailsPage(id), onMounted: () => { document.getElementById('back-dashboard').onclick = () => router.navigate('/dashboard'); } },
+      { path: '/dashboard', component: async (_params, context) => dashboardPage(context), onMounted: (_params, context) => wireDashboard(context) },
     ],
   });
 
-  const appPath = router.getCurrentPath();
-  if (!appPath.startsWith('/failure/')) router.navigate('/dashboard');
-  else router.render(appPath);
+  router.navigate('/dashboard');
 });
 
-document.getElementById('google-login-btn').addEventListener('click', async () => {
+document.getElementById('email-login-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const email = form.email.value.trim().toLowerCase();
+  const password = form.password.value;
+  if (!isTriviaEmail(email)) {
+    alert('Entre apenas com e-mail @triviatrens.com.br.');
+    return;
+  }
+  const submitBtn = document.getElementById('email-login-btn');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Entrando...';
   try {
-    await signInWithPopup(auth, provider);
+    await signInWithEmailAndPassword(auth, email, password);
   } catch (error) {
-    alert(`Erro no login com Google: ${error.message}`);
+    alert(`Erro no login: ${error.message}`);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Entrar com e-mail Trivia';
   }
 });
