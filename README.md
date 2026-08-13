@@ -25,9 +25,9 @@ O administrador usa o botão de upload na biblioteca para informar:
 
 - título;
 - caminho/pasta, por exemplo `manutenção/portas/série-h`;
-- arquivo `.pdf`, `.ppt` ou `.pptx`.
+- arquivo `.pdf`, `.ppt` ou `.pptx` com limite de **200 MB**.
 
-O arquivo original é salvo no Firebase Storage em `published/{caminho}/...`, preservando fotos, tabelas e formatação. O app também tenta extrair texto do PDF/PPTX no navegador para gravar índices no Firestore (`contents`) e permitir busca por contexto. Arquivos baseados só em imagem podem aparecer com pouca prévia textual, mas continuam disponíveis para abertura/download.
+O arquivo original é salvo no Firebase Storage em `published/{caminho}/...`, preservando fotos, tabelas e formatação. Além disso, o app gera uma prévia visual: para PDF, renderiza a primeira página como imagem; para PPTX, salva a primeira imagem incorporada encontrada em `published/{caminho}/previews/...`. O Firestore (`contents`) guarda apenas metadados, URLs, texto extraído e tokens de busca; os binários e imagens ficam no Firebase Storage. Arquivos baseados só em imagem podem aparecer com pouca prévia textual, mas continuam disponíveis para abertura/download.
 
 ## Autorização administrativa com Firebase Custom Claims
 
@@ -59,7 +59,7 @@ Depois disso, o usuário deve sair e entrar novamente para receber um ID token a
 
 ## Publicar regras de segurança
 
-As regras em `firestore.rules` e `storage.rules` permitem leitura apenas para usuários autenticados do domínio Trivia e exigem `request.auth.token.role == "admin"` ou `request.auth.token.email == "vinicius.matheus@triviatrens.com.br"` para uploads, criação de caminhos/pastas e alterações de conteúdo.
+As regras em `firestore.rules` e `storage.rules` permitem leitura apenas para usuários autenticados do domínio Trivia e exigem `request.auth.token.role == "admin"` ou `request.auth.token.email == "vinicius.matheus@triviatrens.com.br"` para uploads, criação de caminhos/pastas e alterações de conteúdo. O Storage aceita PDFs/PPT/PPTX e imagens de prévia (`png`, `jpeg`, `webp`) até 200 MB.
 
 ```bash
 firebase deploy --only firestore:rules,storage

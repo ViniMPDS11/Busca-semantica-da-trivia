@@ -807,7 +807,7 @@ button { border:none; border-radius:10px; padding:10px 12px; cursor:pointer; }
 .folder-chip { text-align:left; border:1px solid #d8e6f7; background:#f7fbff; color:#224c78; font-weight:700; overflow-wrap:anywhere; }
 .folder-chip.active, .folder-chip:hover { background:linear-gradient(135deg,#0059ff,#3b80ff); color:#fff; border-color:#0f55d5; }
 .content-list { display:grid; gap:14px; margin-top:10px; }
-.content-card { display:grid; grid-template-columns:64px 1fr auto; gap:14px; padding:16px; align-items:center; }
+.content-card { display:grid; grid-template-columns:76px 1fr auto; gap:14px; padding:16px; align-items:center; }
 .content-icon { width:64px; height:64px; border-radius:16px; display:grid; place-items:center; background:linear-gradient(135deg,#0059ff,#34a4ff); color:#fff; font-weight:900; letter-spacing:.04em; }
 .content-body h3 { margin:2px 0 8px; color:#14304d; }
 .content-body p { margin:0; color:#3d5873; line-height:1.5; }
@@ -821,6 +821,8 @@ button { border:none; border-radius:10px; padding:10px 12px; cursor:pointer; }
   .library-layout { grid-template-columns:1fr; }
   .folder-panel { position:static; }
   .content-card { grid-template-columns:1fr; }
-  .content-icon { width:52px; height:52px; }
+  .content-icon, .content-preview { width:52px; height:52px; }
   .content-open-btn { justify-self:start; }
 }
+.content-preview { width:76px; height:76px; border-radius:16px; object-fit:cover; border:1px solid #d8e6f7; background:#f7fbff; box-shadow:0 8px 18px rgba(16,42,67,.12); }
+.library-page .InputContainer, .library-page .folder-panel, .library-page .content-card, .library-page .library-hero { backdrop-filter: blur(14px); }

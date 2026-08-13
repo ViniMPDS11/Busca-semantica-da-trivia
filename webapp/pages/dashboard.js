@@ -16,10 +16,17 @@ function previewText(text = '') {
   return normalized ? `${normalized.slice(0, 220)}${normalized.length > 220 ? '…' : ''}` : 'Prévia textual indisponível. O arquivo pode conter imagens/tabelas sem texto extraível.';
 }
 
+function contentPreview(item) {
+  if (item.previewImageUrl) {
+    return `<img class="content-preview" src="${escapeHtml(item.previewImageUrl)}" alt="Prévia de ${escapeHtml(item.title)}" loading="lazy" />`;
+  }
+  return `<div class="content-icon" aria-hidden="true">${item.fileName.toLowerCase().endsWith('.pdf') ? 'PDF' : 'PPT'}</div>`;
+}
+
 function contentCard(item) {
   return `
     <article class="content-card">
-      <div class="content-icon" aria-hidden="true">${item.fileName.toLowerCase().endsWith('.pdf') ? 'PDF' : 'PPT'}</div>
+      ${contentPreview(item)}
       <div class="content-body">
         <p class="content-path">${escapeHtml(item.folderPath)}</p>
         <h3>${escapeHtml(item.title)}</h3>
@@ -79,12 +86,12 @@ function uploadModal() {
     <div id="modal-backdrop" class="modal-backdrop">
       <section class="modal upload-modal">
         <h2>Carregar PDF/PPTX</h2>
-        <p class="muted">O arquivo será salvo no Firebase Storage e indexado no Firestore para busca. Imagens e tabelas permanecem no arquivo original.</p>
+        <p class="muted">O arquivo e uma prévia visual serão salvos no Firebase Storage; o Firestore guarda apenas metadados e texto para busca. Imagens e tabelas permanecem no arquivo original.</p>
         <form id="content-form" class="failure-form">
           <label>Título<input name="title" maxlength="90" placeholder="Ex: Procedimento de portas" /></label>
           <label>Caminho/Pasta<input name="folderPath" required placeholder="Ex: manutenção/portas/série-h" /></label>
           <label>Arquivo PDF/PPTX<input name="file" type="file" accept=".pdf,.ppt,.pptx,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" required /></label>
-          <p id="extract-status" class="muted">A extração de texto acontecerá antes do upload.</p>
+          <p id="extract-status" class="muted">A extração de texto e da prévia visual acontecerá antes do upload.</p>
           <div class="actions">
             <button type="button" id="cancel-content-btn" class="btn-secondary">Cancelar</button>
             <button type="submit" id="save-content-btn">Salvar conteúdo</button>
@@ -149,7 +156,7 @@ export async function wireDashboard({ user, isAdmin = false }) {
         saveBtn.disabled = true;
         saveBtn.textContent = 'Extraindo texto...';
         try {
-          status.textContent = 'Extraindo texto para indexação semântica...';
+          status.textContent = 'Extraindo texto e preparando a prévia visual para o Firebase Storage...';
           const extractedText = await extractDocumentText(file);
           saveBtn.textContent = 'Enviando...';
           await createContent({
