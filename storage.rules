@@ -1,0 +1,43 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isTriviaUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.matches('^.+@triviatrens\\.com\\.br$');
+    }
+
+    function isAdmin() {
+      return isTriviaUser()
+        && (request.auth.token.role == 'admin'
+          || request.auth.token.email == 'vinicius.matheus@triviatrens.com.br');
+    }
+
+    function isAllowedUploadType() {
+      return request.resource.contentType in [
+        'application/pdf',
+        'application/vnd.ms-powerpoint',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'image/png',
+        'image/jpeg',
+        'image/webp'
+      ];
+    }
+
+    match /published/{allPaths=**} {
+      allow read: if isTriviaUser();
+      allow create, update: if isAdmin()
+        && request.resource.size < 200 * 1024 * 1024
+        && isAllowedUploadType();
+      allow delete: if isAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

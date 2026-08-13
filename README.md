@@ -1,61 +1,73 @@
-# Aplicação Web Estática com Firebase Auth + Firestore
+# Biblioteca Semântica Trivia
 
-## O que foi implementado
-- Aplicação **web** (sem Node.js no runtime e sem React Native) usando HTML/CSS/JS puro.
-- Tela inicial de login.
-- Opção de registro limitada a `@triviatrens.com.br`.
-- Validação de lista permitida no Firestore (`allowed_emails`).
-- Controle de troca obrigatória de senha via Firestore (`users/{uid}.mustChangePassword`).
-- Tela provisória pós-login com mensagem de boas-vindas.
+Aplicação web estática (HTML/CSS/JS puro) integrada ao Firebase Auth, Firestore e Storage para publicar e consultar conteúdos técnicos em PDF/PPTX.
 
-## Estrutura
-- `index.html`: telas (login, registro, troca de senha, home).
-- `main.js`: regras de autenticação, registro, login e troca de senha.
-- `styles.css`: estilo básico.
-- `render.yaml`: exemplo de configuração para Render Static Site.
+## Perfis de acesso
 
-## Como funciona a lista separada de e-mails
-1. Crie a coleção `allowed_emails` no Firestore.
-2. Use o e-mail como ID do documento, por exemplo:
-   - `allowed_emails/maria.silva@triviatrens.com.br`
-   - Campo sugerido: `mustChangePassword: true`
-3. Só quem estiver nessa lista consegue registrar.
+- **Admin**: usuário autenticado do domínio `@triviatrens.com.br` com Firebase Custom Claim `role: "admin"`, ou o e-mail administrador inicial `vinicius.matheus@triviatrens.com.br`.
+  - Pode carregar PDFs/PPTX.
+  - Pode organizar conteúdos em pastas/caminhos.
+  - Pode criar/alterar conteúdo publicado no Firestore e Storage.
+- **User**: usuário autenticado do domínio `@triviatrens.com.br` sem claim administrativa.
+  - Pode visualizar caminhos/pastas.
+  - Pode abrir arquivos publicados.
+  - Pode buscar semanticamente nos textos extraídos de PDFs/PPTX publicados.
 
-## Senha padrão e segurança (sem backend)
-Como você não quer Node.js/backend, não existe ambiente confiável para lógica administrativa sensível.
+> O admin inicial `vinicius.matheus@triviatrens.com.br` é reconhecido pelo cliente e pelas regras Firebase. Ainda assim, o caminho recomendado para escalar admins é aplicar a custom claim `role: "admin"` via Firebase Admin SDK, fora do cliente web.
 
-Sugestão segura neste cenário:
-- Pré-criar usuários no Firebase Authentication pelo console/importação.
-- Definir senha inicial `Comporte@123` no processo administrativo.
-- Gravar `users/{uid}.mustChangePassword = true` no Firestore.
-- O app obriga troca de senha após login e então grava `mustChangePassword = false`.
+## Login permitido
 
-> Observação: sem backend, regras críticas ficam mais limitadas do ponto de vista de segurança. Para produção, o ideal é adicionar um backend mínimo só para operações administrativas.
+O app mantém somente o login com Google via Firebase Authentication. O cliente bloqueia contas Google fora do domínio `@triviatrens.com.br`; as regras do Firebase também exigem esse domínio para leitura.
 
-## Deploy no Render (site estático)
+## Conteúdos PDF/PPTX
+
+O administrador usa o botão de upload na biblioteca para informar:
+
+- título;
+- caminho/pasta, por exemplo `manutenção/portas/série-h`;
+- arquivo `.pdf`, `.ppt` ou `.pptx` com limite de **200 MB**.
+
+O arquivo original é salvo no Firebase Storage em `published/{caminho}/...`, preservando fotos, tabelas e formatação. Além disso, o app gera uma prévia visual: para PDF, renderiza a primeira página como imagem; para PPTX, salva a primeira imagem incorporada encontrada em `published/{caminho}/previews/...`. O Firestore (`contents`) guarda apenas metadados, URLs, texto extraído e tokens de busca; os binários e imagens ficam no Firebase Storage. Arquivos baseados só em imagem podem aparecer com pouca prévia textual, mas continuam disponíveis para abertura/download.
+
+## Autorização administrativa com Firebase Custom Claims
+
+O cliente web lê o ID token com `user.getIdTokenResult(true)` e só renderiza telas administrativas quando a custom claim contém `role: "admin"` ou quando o e-mail autenticado é `vinicius.matheus@triviatrens.com.br`. As regras do Firestore e Storage repetem a validação com `request.auth.token.role == "admin"` ou com esse e-mail administrador, então a segurança não depende da interface.
+
+### Aplicar a claim de admin fora do cliente web
+
+Nunca defina custom claims no navegador. Use o Firebase Admin SDK em um ambiente administrativo seguro (máquina local autorizada, CI protegido ou Cloud Shell) com uma service account do projeto.
+
+1. Instale a dependência administrativa fora do bundle do cliente:
+
+   ```bash
+   npm install --save-dev firebase-admin
+   ```
+
+2. Exporte o JSON da service account em uma variável de ambiente protegida:
+
+   ```bash
+   export FIREBASE_SERVICE_ACCOUNT_JSON='{"type":"service_account",...}'
+   ```
+
+3. Aplique a claim ao administrador inicial:
+
+   ```bash
+   node scripts/set-admin-claim.mjs --email=vinicius.matheus@triviatrens.com.br
+   ```
+
+Depois disso, o usuário deve sair e entrar novamente para receber um ID token atualizado.
+
+## Publicar regras de segurança
+
+As regras em `firestore.rules` e `storage.rules` permitem leitura apenas para usuários autenticados do domínio Trivia e exigem `request.auth.token.role == "admin"` ou `request.auth.token.email == "vinicius.matheus@triviatrens.com.br"` para uploads, criação de caminhos/pastas e alterações de conteúdo. O Storage aceita PDFs/PPT/PPTX e imagens de prévia (`png`, `jpeg`, `webp`) até 200 MB.
+
+```bash
+firebase deploy --only firestore:rules,storage
+```
+
+## Deploy no Render
+
 1. Suba este repositório no GitHub.
-2. No Render, crie **Static Site** apontando para o repo.
+2. No Render, crie um **Static Site** apontando para o repositório.
 3. Configure o publish directory para `webapp`.
-4. Ou use o `webapp/render.yaml` como referência.
-
-## Configuração Firebase
-No arquivo `webapp/main.js`, preencha:
-- `apiKey`
-- `authDomain`
-- `projectId`
-- `appId`
-
-## Paginação e listagem de falhas
-- A listagem do dashboard usa paginação no servidor com parâmetros de:
-  - `page` (página atual)
-  - `size` (tamanho da página)
-  - `sortBy`/`sortDir` (ordenação)
-  - filtros (`series`, `dateFrom`, `dateTo`)
-- O estado é persistido na URL para preservar filtros e ordenação ao navegar entre páginas.
-- O painel exibe total de itens, seletor de tamanho de página e navegação completa (primeira, anterior, próxima e última).
-
-### Avaliação: cursor-based pagination
-- Para volume alto e registros com atualização frequente, pagination com cursor é preferível a offset:
-  - mantém melhor performance em coleções grandes;
-  - reduz inconsistências quando novos registros entram entre requisições;
-  - combina bem com Firestore (`startAfter` + `orderBy`).
+4. Ou use `webapp/render.yaml` como referência.

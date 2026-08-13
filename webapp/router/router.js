@@ -1,4 +1,4 @@
-export function createRouter({ mount, routes, basename = '', mode = 'history' }) {
+export function createRouter({ mount, routes, basename = '', mode = 'history', context = {} }) {
   const normalizedBase = basename && basename !== '/' ? `/${basename.replace(/^\/+|\/+$/g, '')}` : '';
 
   function withBase(path) {
@@ -37,8 +37,12 @@ export function createRouter({ mount, routes, basename = '', mode = 'history' })
   async function render(pathname = getCurrentPath()) {
     const found = match(pathname);
     if (!found) return;
-    mount.innerHTML = await found.route.component(found.params);
-    await found.route.onMounted?.(found.params);
+    if (found.route.adminOnly && !context.isAdmin) {
+      navigate('/dashboard');
+      return;
+    }
+    mount.innerHTML = await found.route.component(found.params, context);
+    await found.route.onMounted?.(found.params, context);
   }
 
   function navigate(path) {
